@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AVH 2026 ABP — Budget & Financial Intelligence | Global Officium</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#0f172a;color:#e2e8f0}
+header{background:#020617;padding:14px 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:2px solid #f59e0b}
+header h1{font-size:18px;margin:0}header p{margin:0;color:#94a3b8;font-size:12px}
+select,input,button{padding:8px 10px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff}
+button{background:#f59e0b;color:#111;font-weight:700;cursor:pointer;border:none}button.ghost{background:#334155;color:#fff}
+nav{display:flex;gap:6px;padding:10px 18px;flex-wrap:wrap;background:#111827;position:sticky;top:0;z-index:5}
+nav button{background:#1e293b;color:#cbd5e1}nav button.active{background:#f59e0b;color:#111}
+main{padding:16px 18px;max-width:1280px;margin:auto}
+.card{background:#1e293b;border:1px solid #334155;border-radius:14px;padding:16px;margin-bottom:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.kpi{background:#0f172a;border:1px solid #334155;border-radius:12px;padding:14px}.kpi b{font-size:24px;color:#fbbf24}.kpi span{color:#94a3b8;font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px;overflow:auto;display:block}th,td{padding:8px;border-bottom:1px solid #334155;text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:#1e293b}
+input.num{width:95px;text-align:right;background:#1e3a8a;border-color:#60a5fa}input.num:focus{outline:2px solid #f59e0b}
+.calc{color:#94a3b8}.warn{color:#f87171;font-weight:700}.ok{color:#34d399;font-weight:700}.muted{color:#94a3b8;font-size:13px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+.badge{display:inline-block;padding:4px 8px;border-radius:20px;background:#f59e0b;color:#111;font-weight:700;font-size:12px}
+</style></head><body>
+<header><div><h1>GLOBAL OFFICIUM LIMITED INC. • Corporate FP&amp;A</h1><p>AVH 2026 ABP — Budget &amp; Financial Intelligence • index.html • 2026 Version • Single-file app</p></div>
+<div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+<label>Branch <select id="branch"><option>AVH – Apo View Hotel</option><option>E08 – Eurotel</option><option>Sogo</option><option>Consolidated – Hospitality SBU</option></select></label>
+<label>Version <select id="ver"><option>BudNY – 2026 Target</option><option>BudLY – 2025 Budget</option><option>ForTY – 2026 Forecast</option></select></label>
+<label>Role <select id="role"><option>Branch Manager</option><option>FP&A Analyst</option><option>Executive</option><option>FP&A Admin</option></select></label>
+</div></header>
+<nav id="tabs"></nav><main id="app"></main>
+<script>
+const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const DAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+// Default drivers - editable, saved to localStorage
+let S = JSON.parse(localStorage.getItem('avh2026')||'null') || {
+ rooms:120, tor:Array(12).fill(65), arps:Array(12).fill(3500), fbog:Array(12).fill(780),
+ opex:Array(12).fill(420000), payroll:Array(12).fill(980000), capex:Array(12).fill(150000),
+ status:'Draft', note:'', qcNote:''
+};
+function save(){localStorage.setItem('avh2026',JSON.stringify(S)); render();}
+function fmt(n){return '₱'+Math.round(n).toLocaleString('en-PH')}
+function sum(a){return a.reduce((x,y)=>x+y,0)}
+function calc(){
+ let rev=[], gop=[], ebitda=[];
+ for(let i=0;i<12;i++){
+  let occ=S.tor[i]/100;
+  let roomsRev = S.rooms*DAYS[i]*occ*S.arps[i];
+  let fbRev = S.fbog[i]*DAYS[i]*22; // covers proxy: FBOG driver
+  let total = roomsRev+fbRev;
+  let cos = total*0.18;
+  let rfbm = total-cos;
+  let gp = rfbm - S.payroll[i] - S.opex[i];
+  let eb = gp - S.capex[i]*0.12;
+  rev.push(total); gop.push(gp); ebitda.push(eb);
+ }
+ return {rev,gop,ebitda,totalRev:sum(rev),totalGop:sum(gop),totalEb:sum(ebitda)};
+}
+let TABS=['Executive Summary','Monthly Drivers','Account Budget','USALI Statements','Workflow & QC','Scenarios','Data Hub'];
+let cur=TABS[0];
+function nav(){
+ document.getElementById('tabs').innerHTML=TABS.map(t=>`<button class="${t===cur?'active':''}" onclick="cur='${t}';render()">${t}</button>`).join('');
+}
+function rowInput(label,arr,step){
+ return `<tr><td><b>${label}</b> <span class="badge">IN</span></td>${arr.map((v,i)=>`<td><input class="num" type="number" value="${v}" onchange="S.${arr===S.tor?'tor':arr===S.arps?'arps':arr===S.fbog?'fbog':arr===S.opex?'opex':arr===S.payroll?'payroll':'capex'}[${i}]=parseFloat(this.value||0);save()"></td>`).join('')}<td><b>${arr===S.tor?(sum(arr)/12).toFixed(1):fmt(sum(arr))}</b></td></tr>`;
+}
+function rowCalc(label,arr,fmtFn){return `<tr><td>${label} <span style="color:#94a3b8">ƒ</span></td>${arr.map(v=>`<td class="calc">${fmtFn(v)}</td>`).join('')}<td><b>${fmtFn(sum(arr))}</b></td></tr>`}
+function render(){
+ nav(); let C=calc(); let occAvg=sum(S.tor)/12; let revpar=(C.totalRev/12)/(S.rooms*30);
+ let el=document.getElementById('app');
+ let head=`<tr><th>Line</th>${MONTHS.map(m=>`<th>${m}</th>`).join('')}<th>Total / Avg</th></tr>`;
+ if(cur==='Executive Summary'){
+  el.innerHTML=`<div class="kpis">
+   <div class="kpi"><span>Total Revenue 2026</span><br><b>${fmt(C.totalRev)}</b></div>
+   <div class="kpi"><span>GOP</span><br><b>${fmt(C.totalGop)}</b></div>
+   <div class="kpi"><span>EBITDA (proxy)</span><br><b>${fmt(C.totalEb)}</b></div>
+   <div class="kpi"><span>Avg Occupancy</span><br><b>${occAvg.toFixed(1)}%</b></div>
+   <div class="kpi"><span>RevPAR (proxy)</span><br><b>${fmt(revpar)}</b></div>
+   <div class="kpi"><span>Status</span><br><b>${S.status}</b></div></div>
+   <div class="card"><h3>How to use</h3><p class="muted">Blue cells are INPUTS. Grey cells are CALCULATED. Change TOR / ARPS in Monthly Drivers — Executive Summary, Account Budget and USALI recalculate instantly. Data auto-saves in this browser (localStorage).</p>
+   <p><b>Branch:</b> <span id="bOut"></span> • <b>Workflow:</b> Draft → Submitted → In Review → Approved / Rejected • <b>QC:</b> <span class="${C.totalGop>0?'ok':'warn'}">${C.totalGop>0?'PASS — GOP positive':'FAIL — GOP negative, check drivers'}</span></p>
+   <button onclick="cur='Monthly Drivers';render()">Go to Monthly Drivers →</button> <button class="ghost" onclick="window.print()">Print / Save PDF</button></div>
+   <div class="card"><h3>Monthly Revenue</h3><table>${head}${rowCalc('Total Revenue',C.rev,fmt)}</table></div>`;
+  document.getElementById('bOut').textContent=document.getElementById('branch').value;
+ }
+ else if(cur==='Monthly Drivers'){
+  el.innerHTML=`<div class="card"><h3>Monthly Drivers — Input (IN)</h3><p class="muted">Rooms: <input class="num" type="number" value="${S.rooms}" onchange="S.rooms=parseFloat(this.value||0);save()"> • TOR = Total Occupied Rooms % • ARPS = Avg Rate Per Sold Room • FBOG = F&B per Occupied Room proxy</p>
+  <table>${head}${rowInput('TOR %',S.tor)}${rowInput('ARPS ₱',S.arps)}${rowInput('FBOG ₱',S.fbog)}</table></div>
+  <div class="card"><h3>Derived Drivers ƒ</h3><table>${head}${rowCalc('Occupancy %',S.tor,v=>v.toFixed(1)+'%')}${rowCalc('RevPAR ₱',S.tor.map((t,i)=>S.rooms*DAYS[i]*(t/100)*S.arps[i]/(S.rooms*DAYS[i])),fmt)}</table></div>`;
+ }
+ else if(cur==='Account Budget'){
+  el.innerHTML=`<div class="card"><h3>Account Budget — Jan to Dec</h3><table>${head}${rowCalc('Rooms + F&B Revenue ƒ',C.rev,fmt)}${rowInput('Payroll ₱',S.payroll)}${rowInput('OPEX ₱',S.opex)}${rowCalc('GOP ƒ',C.gop,fmt)}${rowInput('CapEx ₱',S.capex)}${rowCalc('EBITDA proxy ƒ',C.ebitda,fmt)}</table>
+  <p class="muted">USALI chain: Revenue → COS (18%) → RFBM → Payroll + OPEX → GOP → Fixed/CapEx → EBITDA → IBIT → NIAT. Edit Payroll / OPEX above.</p></div>`;
+ }
+ else if(cur==='USALI Statements'){
+  let cos=C.rev.map(v=>v*0.18), rfbm=C.rev.map((v,i)=>v-cos[i]);
+  el.innerHTML=`<div class="card"><h3>USALI P&L — Consolidated View</h3><table>${head}${rowCalc('Total Revenue',C.rev,fmt)}${rowCalc('Less: COS 18%',cos,fmt)}${rowCalc('RFBM',rfbm,fmt)}${rowCalc('Less: Payroll',S.payroll,fmt)}${rowCalc('Less: OPEX',S.opex,fmt)}${rowCalc('GOP',C.gop,fmt)}${rowCalc('Less: CapEx charge 12%',S.capex.map(v=>v*0.12),fmt)}${rowCalc('EBITDA',C.ebitda,fmt)}</table></div>`;
+ }
+ else if(cur==='Workflow & QC'){
+  el.innerHTML=`<div class="card"><h3>Approval Workflow</h3><p>Current: <b>${S.status}</b></p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">${['Draft','Submitted','In Review','Approved','Rejected'].map(s=>`<button onclick="S.status='${s}';save()">→ ${s}</button>`).join('')}</div>
+  <p class="muted">Tip: type a note before changing status — it is saved in the approval log.</p><input style="width:100%" placeholder="Approval note..." value="${S.note.replace(/"/g,'')}" onchange="S.note=this.value;save()">
+  <p><b>Last note:</b> ${S.note||'(none)'}</p></div>
+  <div class="card"><h3>QC & Audit</h3><p>Checks:</p><ul>
+  <li class="${S.tor.some(v=>v>100)?'warn':'ok'}">TOR ≤ 100% : ${S.tor.some(v=>v>100)?'FAIL — TOR over 100%':'PASS'}</li>
+  <li class="${C.totalGop>0?'ok':'warn'}">GOP > 0 : ${C.totalGop>0?'PASS':'FAIL'}</li>
+  <li class="${S.rooms>0?'ok':'warn'}">Rooms > 0 : ${S.rooms>0?'PASS':'FAIL'}</li></ul>
+  <p><b>RELEASE STATUS:</b> <span class="${(C.totalGop>0 && !S.tor.some(v=>v>100))?'ok':'warn'}">${(C.totalGop>0 && !S.tor.some(v=>v>100))?'PASS — Ready to release':'FAIL — Fix QC items'}</span></p></div>`;
+ }
+ else if(cur==='Scenarios'){
+  el.innerHTML=`<div class="card"><h3>What-If Scenarios</h3><p class="muted">These buttons apply a quick scenario to ALL months. Use Undo by reloading? Use Reset below to go back to defaults.</p>
+  <button onclick="S.tor=S.tor.map(v=>Math.min(100,v+5));save()">Best: Occupancy +5%</button>
+  <button onclick="S.arps=S.arps.map(v=>v*1.05);save()">Best: ARPS +5%</button>
+  <button class="ghost" onclick="S.tor=S.tor.map(v=>Math.max(0,v-5));save()">Worst: Occupancy -5%</button>
+  <button class="ghost" onclick="localStorage.removeItem('avh2026');location.reload()">Reset to defaults</button>
+  <p>After scenario: Total Revenue <b>${fmt(C.totalRev)}</b> • GOP <b>${fmt(C.totalGop)}</b></p></div>`;
+ }
+ else if(cur==='Data Hub'){
+  el.innerHTML=`<div class="card"><h3>Data Hub / Export</h3><p class="muted">For v1, export = copy JSON or print to PDF. Supabase / Excel export comes in v2.</p>
+  <button onclick="navigator.clipboard.writeText(JSON.stringify(S));alert('Copied JSON to clipboard')">Copy Budget JSON</button>
+  <button class="ghost" onclick="window.print()">Export PDF (Print)</button>
+  <pre style="white-space:pre-wrap;background:#0f172a;padding:12px;border-radius:8px">${JSON.stringify(S,null,2)}</pre></div>`;
+ }
+}
+render();
+</script></body></html>
